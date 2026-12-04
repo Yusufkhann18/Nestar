@@ -2,6 +2,12 @@
 
 Nestar — NestJS va TypeScript asosidagi monorepo. Unda HTTP va GraphQL so‘rovlariga javob beradigan API hamda alohida batch ilovasi bor.
 
+## MongoDB sozlamasi
+
+Loyiha papkasida `.env.example` nusxasini `.env` nomi bilan saqlang. `MONGODB_URI`ga API uchun mo‘ljallangan MongoDB ulanish manzilini kiriting. Atlas ishlatsangiz, URI’da baza nomi (`Nestar`) va baza foydalanuvchisining ma’lumotlari bo‘lsin. `.env` Git tomonidan e’tiborga olinmaydi.
+
+API birinchi navbatda `MONGODB_URI`ni ishlatadi. Avvalgi sozlamalar bilan `MONGO_DEV` ishlaydi. `NODE_ENV=production` bo‘lsa, API uning o‘rniga `MONGO_PROD`ni o‘qiydi.
+
 ## Ishga tushirish
 
 Loyiha papkasida bog‘liqliklarni o‘rnating va API’ni ishga tushiring.
