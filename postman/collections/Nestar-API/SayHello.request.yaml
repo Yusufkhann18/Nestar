@@ -1,0 +1,15 @@
+$kind: graphql-request
+url: http://localhost:3007/graphql
+query: |
+  mutation Signup($input: LoginInput!) {
+      login(input: $input)
+  }
+
+  query SayHello {
+      sayHello
+  }
+variables: ""
+settings: {}
+schema:
+  source: auto
+order: 676

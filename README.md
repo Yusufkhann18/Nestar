@@ -25,6 +25,12 @@ API odatda `http://localhost:3000` manzilida ishlaydi. Portni `PORT_API` orqali 
 | `GET /health` | API HTTP so‘roviga javob bersa, `200 OK` va `{"status":"ok"}` |
 | `/graphql` | GraphQL. Sinab ko‘rish uchun `{ sayHello }` so‘rovini yuboring. |
 
+## A’zo amallari
+
+GraphQL’dagi `signup` yangi oddiy foydalanuvchini ro‘yxatdan o‘tkazadi. `login` parolni tekshirib, a’zo profilini qaytaradi. Parollar MongoDB’ga xeshlangan holda yoziladi. Bu versiyada `login` sessiya tokeni bermaydi.
+
+Postman’dagi `Login` va `SignUp` so‘rovlari uchun mahalliy muhitda `memberNick`, `memberPassword` va `memberPhone` o‘zgaruvchilarini belgilang.
+
 ## Batch ilovasi
 
 API va batch ilovasini bir vaqtda ishga tushirganda ularga turli portlar bering. Batch’ni `3001` portida ishga tushirish uchun PowerShell’da alohida terminal oching.
