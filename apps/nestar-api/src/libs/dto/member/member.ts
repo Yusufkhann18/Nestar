@@ -1,11 +1,11 @@
 import { Field, HideField, Int, ObjectType } from '@nestjs/graphql';
-import { ObjectId } from 'mongoose';
+import type { Types } from 'mongoose';
 import { MemberAuthType, MemberStatus, MemberType } from '../../enums/member.enum';
 
 @ObjectType()
 export class Member {
 	@Field(() => String)
-	_id: ObjectId;
+	_id: Types.ObjectId;
 
 	@Field(() => MemberType)
 	memberType: MemberType;
@@ -78,4 +78,7 @@ export class Member {
 
 	@Field(() => Date, { nullable: true })
 	updatedAt: Date;
+
+	@Field(() => String, { nullable: true })
+	accessToken?: string;
 }

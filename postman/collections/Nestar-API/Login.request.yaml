@@ -27,6 +27,7 @@ query: |
           memberImage
           memberFullName
           memberNick
+          accessToken
       }
   }
 variables: |-

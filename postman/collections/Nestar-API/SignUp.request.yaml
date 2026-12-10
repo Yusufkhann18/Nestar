@@ -9,6 +9,7 @@ query: |
           memberAuthType
           memberPhone
           memberNick
+          accessToken
           memberFullName
           memberImage
           memberAddress

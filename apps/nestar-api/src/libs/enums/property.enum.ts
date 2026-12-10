@@ -1,4 +1,5 @@
 import { registerEnumType } from '@nestjs/graphql';
+
 export enum PropertyType {
 	APARTMENT = 'APARTMENT',
 	VILLA = 'VILLA',
@@ -7,6 +8,7 @@ export enum PropertyType {
 registerEnumType(PropertyType, {
 	name: 'PropertyType',
 });
+
 export enum PropertyStatus {
 	HOLD = 'HOLD',
 	ACTIVE = 'ACTIVE',
@@ -16,6 +18,7 @@ export enum PropertyStatus {
 registerEnumType(PropertyStatus, {
 	name: 'PropertyStatus',
 });
+
 export enum PropertyLocation {
 	SEOUL = 'SEOUL',
 	BUSAN = 'BUSAN',
@@ -24,7 +27,9 @@ export enum PropertyLocation {
 	GYEONGJU = 'GYEONGJU',
 	GWANGJU = 'GWANGJU',
 	JEONJU = 'JEONJU',
+	CHONJU = 'CHONJU',
 	DAEJEON = 'DAEJEON',
+	DAEJON = 'DAEJON',
 	JEJU = 'JEJU',
 }
 registerEnumType(PropertyLocation, {

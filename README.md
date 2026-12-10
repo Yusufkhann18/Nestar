@@ -8,6 +8,8 @@ Loyiha papkasida `.env.example` nusxasini `.env` nomi bilan saqlang. `MONGODB_UR
 
 API birinchi navbatda `MONGODB_URI`ni ishlatadi. Avvalgi sozlamalar bilan `MONGO_DEV` ishlaydi. `NODE_ENV=production` bo‘lsa, API uning o‘rniga `MONGO_PROD`ni o‘qiydi.
 
+API uchun `JWT_SECRET`ga kamida 32 baytli tasodifiy maxfiy kalit kiriting. Avvalgi `SECRE_TOKEN` nomi ham ishlaydi.
+
 ## Ishga tushirish
 
 Loyiha papkasida bog‘liqliklarni o‘rnating va API’ni ishga tushiring.
@@ -27,7 +29,7 @@ API odatda `http://localhost:3000` manzilida ishlaydi. Portni `PORT_API` orqali 
 
 ## A’zo amallari
 
-GraphQL’dagi `signup` yangi oddiy foydalanuvchini ro‘yxatdan o‘tkazadi. `login` parolni tekshirib, a’zo profilini qaytaradi. Parollar MongoDB’ga xeshlangan holda yoziladi. Bu versiyada `login` sessiya tokeni bermaydi.
+GraphQL’dagi `signup` yangi oddiy foydalanuvchini ro‘yxatdan o‘tkazadi. `login` parolni tekshiradi. Ikkala amal ham `accessToken` qaytaradi. Himoyalangan so‘rovlarga `Authorization: Bearer <token>` sarlavhasini qo‘shing. `checkAuth` tokenni, `checkAuthRoles` a’zoning joriy rolini tekshiradi. Parollar MongoDB’ga xeshlangan holda yoziladi.
 
 Postman’dagi `Login` va `SignUp` so‘rovlari uchun mahalliy muhitda `memberNick`, `memberPassword` va `memberPhone` o‘zgaruvchilarini belgilang.
 
@@ -54,3 +56,13 @@ npm run build -- nestar-batch
 ```
 
 Birinchi buyruq API’ni, ikkinchisi batch ilovasini yig‘adi.
+
+## Testlar
+
+```sh
+npm test
+npm run test:e2e
+npm run lint
+```
+
+E2E testlari vaqtinchalik sinov ma’lumotlari bilan ishlaydi.

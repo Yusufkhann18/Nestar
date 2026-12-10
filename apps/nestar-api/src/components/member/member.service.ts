@@ -7,18 +7,21 @@ import {
 	UnauthorizedException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { compare, hash } from 'bcryptjs';
 import { HydratedDocument, Model, mongo } from 'mongoose';
 import { Member } from '../../libs/dto/member/member';
 import { LoginInput, MemberInput } from '../../libs/dto/member/member.input';
 import { Message } from '../../libs/enums/common.enum';
 import { MemberStatus, MemberType } from '../../libs/enums/member.enum';
+import { AuthService } from '../auth/auth.service';
 
 @Injectable()
 export class MemberService {
 	private memberIndexes?: Promise<void>;
 
-	constructor(@InjectModel('Member') private readonly memberModel: Model<Member>) {}
+	constructor(
+		@InjectModel('Member') private readonly memberModel: Model<Member>,
+		private readonly authService: AuthService,
+	) {}
 
 	public async signup(input: MemberInput): Promise<Member> {
 		if (input.memberType && input.memberType !== MemberType.USER) {
@@ -26,7 +29,7 @@ export class MemberService {
 		}
 
 		const { memberNick, memberPhone, memberAuthType } = input;
-		const memberPassword = await hash(input.memberPassword, 12);
+		const memberPassword = await this.authService.hashPassword(input.memberPassword);
 
 		try {
 			// Create the unique nickname and phone indexes before accepting the first signup.
@@ -43,7 +46,7 @@ export class MemberService {
 				memberPassword,
 				memberType: MemberType.USER,
 			});
-			return this.toProfile(member);
+			return this.toAuthenticatedProfile(member);
 		} catch (error) {
 			if (error instanceof mongo.MongoServerError && error.code === 11000) {
 				throw new ConflictException('A member with that nickname or phone already exists.');
@@ -63,16 +66,16 @@ export class MemberService {
 		if (
 			!member?.memberPassword ||
 			member.memberStatus === MemberStatus.DELETE ||
-			!(await compare(memberPassword, member.memberPassword))
+			!(await this.authService.comparePasswords(memberPassword, member.memberPassword))
 		) {
 			throw new UnauthorizedException('Invalid nickname or password.');
 		}
 
 		if (member.memberStatus === MemberStatus.BLOCK) {
-			throw new ForbiddenException(Message.BLOCKED_MEMBER);
+			throw new ForbiddenException(Message.BLOCKED_USER);
 		}
 
-		return this.toProfile(member);
+		return this.toAuthenticatedProfile(member);
 	}
 
 	public async updateMember(): Promise<string> {
@@ -83,9 +86,18 @@ export class MemberService {
 		return 'getMember executed';
 	}
 
-	private toProfile(member: HydratedDocument<Member>): Member {
+	public async getAllMembersByAdmin(): Promise<string> {
+		return 'getAllMembersByAdmin executed!';
+	}
+
+	public async updateMemberByAdmin(): Promise<string> {
+		return 'updateMemberByAdmin executed!';
+	}
+
+	private async toAuthenticatedProfile(member: HydratedDocument<Member>): Promise<Member> {
 		const profile = member.toObject();
 		delete profile.memberPassword;
+		profile.accessToken = await this.authService.createToken(member);
 		return profile;
 	}
 }

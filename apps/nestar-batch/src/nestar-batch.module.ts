@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
-import { nestar_apiBatchController } from './nestar-batch.controller';
-import { nestar_apiBatchService } from './nestar-batch.service';
 import { ConfigModule } from '@nestjs/config';
+import { NestarBatchController } from './nestar-batch.controller';
+import { NestarBatchService } from './nestar-batch.service';
 
 @Module({
   imports: [ConfigModule.forRoot()],
-  controllers: [nestar_apiBatchController],
-  providers: [nestar_apiBatchService],
+  controllers: [NestarBatchController],
+  providers: [NestarBatchService],
 })
-export class nestar_apiBatchModule {}
+export class NestarBatchModule {}

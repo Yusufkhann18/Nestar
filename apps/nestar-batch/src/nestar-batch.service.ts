@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 
 @Injectable()
-export class nestar_apiBatchService {
+export class NestarBatchService {
   getHello(): string {
-    return 'Welcome nestar-batch server!';
+    return 'Hello World!';
   }
 }
