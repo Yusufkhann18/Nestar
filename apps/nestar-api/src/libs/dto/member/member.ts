@@ -1,4 +1,4 @@
-import { Field, HideField, Int, ObjectType } from '@nestjs/graphql';
+import { Field, HideField, Int, ObjectType, PickType } from '@nestjs/graphql';
 import type { Types } from 'mongoose';
 import { MemberAuthType, MemberStatus, MemberType } from '../../enums/member.enum';
 
@@ -81,4 +81,49 @@ export class Member {
 
 	@Field(() => String, { nullable: true })
 	accessToken?: string;
+}
+
+@ObjectType()
+export class PublicMember extends PickType(Member, [
+	'_id',
+	'memberType',
+	'memberStatus',
+	'memberNick',
+	'memberFullName',
+	'memberImage',
+	'memberDesc',
+	'memberProperties',
+	'memberArticles',
+	'memberFollowers',
+	'memberFollowings',
+	'memberLikes',
+	'memberViews',
+	'memberComments',
+	'memberRank',
+	'createdAt',
+	'updatedAt',
+] as const) {}
+
+@ObjectType()
+export class TotalCounter {
+	@Field(() => Int)
+	total: number;
+}
+
+@ObjectType()
+export class Members {
+	@Field(() => [Member])
+	list: Member[];
+
+	@Field(() => [TotalCounter])
+	metaCounter: TotalCounter[];
+}
+
+@ObjectType()
+export class PublicMembers {
+	@Field(() => [PublicMember])
+	list: PublicMember[];
+
+	@Field(() => [TotalCounter])
+	metaCounter: TotalCounter[];
 }

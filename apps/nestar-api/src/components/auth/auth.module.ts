@@ -11,7 +11,10 @@ import { AuthService } from './auth.service';
 			imports: [ConfigModule],
 			inject: [ConfigService],
 			useFactory: (config: ConfigService) => {
-				const secret = config.get<string>('JWT_SECRET')?.trim() || config.get<string>('SECRE_TOKEN')?.trim();
+				const secret =
+					config.get<string>('JWT_SECRET')?.trim() ||
+					config.get<string>('SECRET_TOKEN')?.trim() ||
+					config.get<string>('SECRE_TOKEN')?.trim();
 				if (!secret || Buffer.byteLength(secret, 'utf8') < 32) {
 					throw new Error('Set JWT_SECRET to a private key of at least 32 bytes.');
 				}

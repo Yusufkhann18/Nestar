@@ -8,7 +8,7 @@ Loyiha papkasida `.env.example` nusxasini `.env` nomi bilan saqlang. `MONGODB_UR
 
 API birinchi navbatda `MONGODB_URI`ni ishlatadi. Avvalgi sozlamalar bilan `MONGO_DEV` ishlaydi. `NODE_ENV=production` bo‘lsa, API uning o‘rniga `MONGO_PROD`ni o‘qiydi.
 
-API uchun `JWT_SECRET`ga kamida 32 baytli tasodifiy maxfiy kalit kiriting. Avvalgi `SECRE_TOKEN` nomi ham ishlaydi.
+API uchun `JWT_SECRET`ga kamida 32 baytli tasodifiy maxfiy kalit kiriting. `SECRET_TOKEN` va `SECRE_TOKEN` nomlari ham ishlaydi.
 
 ## Ishga tushirish
 
@@ -30,6 +30,10 @@ API odatda `http://localhost:3000` manzilida ishlaydi. Portni `PORT_API` orqali 
 ## A’zo amallari
 
 GraphQL’dagi `signup` yangi oddiy foydalanuvchini ro‘yxatdan o‘tkazadi. `login` parolni tekshiradi. Ikkala amal ham `accessToken` qaytaradi. Himoyalangan so‘rovlarga `Authorization: Bearer <token>` sarlavhasini qo‘shing. `checkAuth` tokenni, `checkAuthRoles` a’zoning joriy rolini tekshiradi. Parollar MongoDB’ga xeshlangan holda yoziladi.
+
+- `getMember(memberId)` ochiq profilni qaytaradi. Tizimga kirgan foydalanuvchining har bir profilga birinchi tashrifi hisoblanadi. Ko‘rishlarni yozish uchun MongoDB Atlas yoki tranzaksiyalarni qo‘llaydigan replica set kerak.
+- `getAgents(input)` faol agentlarni sahifalab qaytaradi. `search: {}` bilan ham so‘rash mumkin. `getAllMembersByAdmin(input)` adminlar uchun a’zolarni roli, holati va nikiga qarab qidiradi.
+- `updateMember(input)` foydalanuvchiga o‘z profilini yangilash imkonini beradi. `updateMemberByAdmin(input)` orqali admin a’zoning rolini va holatini ham yangilay oladi.
 
 Postman’dagi `Login` va `SignUp` so‘rovlari uchun mahalliy muhitda `memberNick`, `memberPassword` va `memberPhone` o‘zgaruvchilarini belgilang.
 

@@ -4,15 +4,21 @@ import {
 	ForbiddenException,
 	Injectable,
 	InternalServerErrorException,
+	NotFoundException,
 	UnauthorizedException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { HydratedDocument, Model, mongo } from 'mongoose';
-import { Member } from '../../libs/dto/member/member';
-import { LoginInput, MemberInput } from '../../libs/dto/member/member.input';
-import { Message } from '../../libs/enums/common.enum';
+import { mongo } from 'mongoose';
+import type { FilterQuery, HydratedDocument, Model, Types } from 'mongoose';
+import { shapeIntoMongoObjectId } from '../../libs/config';
+import type { Member, Members, PublicMember, PublicMembers } from '../../libs/dto/member/member';
+import type { AgentsInquiry, LoginInput, MemberInput, MembersInquiry } from '../../libs/dto/member/member.input';
+import type { MemberUpdate } from '../../libs/dto/member/member.update';
+import { Direction, Message } from '../../libs/enums/common.enum';
 import { MemberStatus, MemberType } from '../../libs/enums/member.enum';
+import { ViewGroup } from '../../libs/enums/view.enum';
 import { AuthService } from '../auth/auth.service';
+import { ViewService } from '../view/view.service';
 
 @Injectable()
 export class MemberService {
@@ -21,6 +27,7 @@ export class MemberService {
 	constructor(
 		@InjectModel('Member') private readonly memberModel: Model<Member>,
 		private readonly authService: AuthService,
+		private readonly viewService: ViewService,
 	) {}
 
 	public async signup(input: MemberInput): Promise<Member> {
@@ -78,20 +85,123 @@ export class MemberService {
 		return this.toAuthenticatedProfile(member);
 	}
 
-	public async updateMember(): Promise<string> {
-		return 'updateMember executed';
+	public async updateMember(memberId: Types.ObjectId, input: MemberUpdate): Promise<Member> {
+		if (memberId.toHexString() !== input._id.toLowerCase()) {
+			throw new ForbiddenException(Message.NOT_ALLOWED_REQUEST);
+		}
+		if (input.memberType != null || input.memberStatus != null) {
+			throw new ForbiddenException(Message.ONLY_SPECIFIC_ROLES_ALLOWED);
+		}
+		const changes = await this.profileChanges(input);
+		const member = await this.applyMemberUpdate({ _id: memberId, memberStatus: MemberStatus.ACTIVE }, changes);
+		return this.toAuthenticatedProfile(member);
 	}
 
-	public async getMember(): Promise<string> {
-		return 'getMember executed';
+	public async getMember(targetId: Types.ObjectId, viewerId: Types.ObjectId | null): Promise<PublicMember> {
+		const match = { _id: targetId, memberStatus: { $in: [MemberStatus.ACTIVE, MemberStatus.BLOCK] } };
+		if (!viewerId) return this.requireMember(await this.memberModel.findOne(match).exec());
+
+		const recordProfileView = () =>
+			this.memberModel.db.transaction(async (session) => {
+				const member = this.requireMember(await this.memberModel.findOne(match).session(session).exec());
+				const isNew = await this.viewService.recordView(
+					{ memberId: viewerId, viewRefId: targetId, viewGroup: ViewGroup.MEMBER },
+					session,
+				);
+				if (!isNew) return member;
+
+				const updated = await this.memberModel
+					.findOneAndUpdate(match, { $inc: { memberViews: 1 } }, { new: true, session })
+					.exec();
+				return this.requireMember(updated);
+			});
+		try {
+			return await recordProfileView();
+		} catch (error) {
+			if (!(error instanceof mongo.MongoServerError) || error.code !== 11000) throw error;
+			// A concurrent insert may win the upsert. Start a new transaction to read it.
+			return recordProfileView();
+		}
 	}
 
-	public async getAllMembersByAdmin(): Promise<string> {
-		return 'getAllMembersByAdmin executed!';
+	public getAgents(input: AgentsInquiry): Promise<PublicMembers> {
+		return this.listMembers(input, { memberType: MemberType.AGENT, memberStatus: MemberStatus.ACTIVE });
 	}
 
-	public async updateMemberByAdmin(): Promise<string> {
-		return 'updateMemberByAdmin executed!';
+	public getAllMembersByAdmin(input: MembersInquiry): Promise<Members> {
+		const { memberStatus, memberType } = input.search;
+		const match: FilterQuery<Member> = {};
+		if (memberStatus) match.memberStatus = memberStatus;
+		if (memberType) match.memberType = memberType;
+		return this.listMembers(input, match);
+	}
+
+	public async updateMemberByAdmin(input: MemberUpdate): Promise<Member> {
+		const changes = await this.profileChanges(input);
+		changes.memberType = input.memberType ?? undefined;
+		changes.memberStatus = input.memberStatus ?? undefined;
+		return this.applyMemberUpdate({ _id: shapeIntoMongoObjectId(input._id) }, changes);
+	}
+
+	private async listMembers(input: AgentsInquiry | MembersInquiry, match: FilterQuery<Member>): Promise<Members> {
+		const { page, limit } = input;
+		const sort = input.sort ?? 'createdAt';
+		const direction = input.direction ?? Direction.DESC;
+		const text = input.search.text?.trim();
+		if (text) match.memberNick = { $regex: text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+
+		const [result] = await this.memberModel
+			.aggregate<Members>([
+				{ $match: match },
+				{ $sort: { [sort]: direction, _id: direction } },
+				{
+					$facet: {
+						list: [{ $skip: (page - 1) * limit }, { $limit: limit }, { $project: { memberPassword: 0 } }],
+						metaCounter: [{ $count: 'total' }],
+					},
+				},
+			])
+			.exec();
+		return result ?? { list: [], metaCounter: [] };
+	}
+
+	private async profileChanges(input: MemberUpdate): Promise<Partial<Member>> {
+		const changes: Partial<Member> = {
+			memberPhone: input.memberPhone ?? undefined,
+			memberNick: input.memberNick ?? undefined,
+			memberFullName: input.memberFullName ?? undefined,
+			memberImage: input.memberImage ?? undefined,
+			memberAddress: input.memberAddress ?? undefined,
+			memberDesc: input.memberDesc ?? undefined,
+		};
+		if (input.memberPassword != null)
+			changes.memberPassword = await this.authService.hashPassword(input.memberPassword);
+		return changes;
+	}
+
+	private async applyMemberUpdate(
+		match: FilterQuery<Member>,
+		changes: Partial<Member>,
+	): Promise<HydratedDocument<Member>> {
+		if (Object.values(changes).every((value) => value === undefined)) {
+			throw new BadRequestException('Provide a member field to update.');
+		}
+		try {
+			const member = await this.memberModel
+				.findOneAndUpdate(match, { $set: changes }, { new: true, runValidators: true })
+				.exec();
+			return this.requireMember(member);
+		} catch (error) {
+			if (error instanceof mongo.MongoServerError && error.code === 11000) {
+				throw new ConflictException('A member with that nickname or phone already exists.');
+			}
+			throw error;
+		}
+	}
+
+	private requireMember(member: HydratedDocument<Member> | null): HydratedDocument<Member> {
+		if (!member) throw new NotFoundException(Message.NO_DATA_FOUND);
+		return member;
 	}
 
 	private async toAuthenticatedProfile(member: HydratedDocument<Member>): Promise<Member> {
