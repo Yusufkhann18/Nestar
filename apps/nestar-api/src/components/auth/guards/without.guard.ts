@@ -1,25 +1,32 @@
-import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
-import { GqlExecutionContext } from '@nestjs/graphql';
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { AuthService } from '../auth.service';
-import type { AuthenticatedRequest } from '../auth.service';
 
 @Injectable()
 export class WithoutGuard implements CanActivate {
-	constructor(private readonly authService: AuthService) {}
+	constructor(private authService: AuthService) {}
 
-	async canActivate(context: ExecutionContext): Promise<boolean> {
-		const { req } = GqlExecutionContext.create(context).getContext<{ req: AuthenticatedRequest }>();
-		if (!req.headers.authorization) {
-			delete req.authMember;
+	async canActivate(context: ExecutionContext | any): Promise<boolean> {
+		console.info('--- @guard() Authentication [WithoutGuard] ---');
+
+		if (context.contextType === 'graphql') {
+			const request = context.getArgByIndex(2).req,
+				bearerToken = request.headers.authorization;
+
+			if (bearerToken) {
+				try {
+					const token = bearerToken.split(' ')[1],
+						authMember = await this.authService.verifyToken(token);
+					request.body.authMember = authMember;
+				} catch (err) {
+					request.body.authMember = null;
+				}
+			} else request.body.authMember = null;
+
+			console.log('memberNick[without] =>', request.body.authMember?.memberNick ?? 'none');
 			return true;
 		}
 
-		try {
-			req.authMember = await this.authService.authenticate(req);
-		} catch (error) {
-			if (!(error instanceof UnauthorizedException)) throw error;
-			delete req.authMember;
-		}
+		// description => http, rpc, gprs and etc are ignored
 		return true;
-	}
+	}	
 }

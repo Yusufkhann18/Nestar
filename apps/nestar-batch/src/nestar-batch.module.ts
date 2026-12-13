@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
-import { NestarBatchController } from './nestar-batch.controller';
-import { NestarBatchService } from './nestar-batch.service';
+import { NestarBatchController } from './nestar-batch.controller.js';
+import { NestarBatchService } from './nestar-batch.service.js';
+import {ConfigModule} from '@nestjs/config';
 
 @Module({
   imports: [ConfigModule.forRoot()],

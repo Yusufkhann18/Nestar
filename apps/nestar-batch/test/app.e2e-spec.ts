@@ -1,13 +1,14 @@
-import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
+import { Test, TestingModule } from '@nestjs/testing';
+import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { NestarBatchModule } from '../src/nestar-batch.module';
+import { App } from 'supertest/types.js';
+import { NestarBatchModule } from './../src/nestar-batch.module.js';
 
 describe('NestarBatchController (e2e)', () => {
-  let app: INestApplication;
+  let app: INestApplication<App>;
 
-  beforeAll(async () => {
-    const moduleFixture = await Test.createTestingModule({
+  beforeEach(async () => {
+    const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [NestarBatchModule],
     }).compile();
 
@@ -22,7 +23,7 @@ describe('NestarBatchController (e2e)', () => {
       .expect('Hello World!');
   });
 
-  afterAll(async () => {
-    await app?.close();
+  afterEach(async () => {
+    await app.close();
   });
 });

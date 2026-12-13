@@ -1,5 +1,5 @@
 import { Controller, Get } from '@nestjs/common';
-import { NestarBatchService } from './nestar-batch.service';
+import { NestarBatchService } from './nestar-batch.service.js';
 
 @Controller()
 export class NestarBatchController {

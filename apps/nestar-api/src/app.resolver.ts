@@ -1,9 +1,10 @@
-import { Query, Resolver } from '@nestjs/graphql';
+import {Mutation, Query, Resolver} from '@nestjs/graphql';
 
-@Resolver()
+@Resolver() // it makes the class resolver . Boyutuvchi
 export class AppResolver {
-	@Query(() => String)
-	public sayHello(): string {
-		return 'GraphQL API Server';
-	}
+    @Query(() => String) // get
+    public sayHello(): string {
+        return 'GraphQL API Server'
+    }
+    // @Mutation // post
 }

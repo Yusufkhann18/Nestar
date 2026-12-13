@@ -1,27 +1,39 @@
-import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, CanActivate, ExecutionContext, Injectable, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { GqlExecutionContext } from '@nestjs/graphql';
+import { AuthService } from '../auth.service';
 import { Message } from '../../../libs/enums/common.enum';
-import type { MemberType } from '../../../libs/enums/member.enum';
-import type { AuthenticatedRequest } from '../auth.service';
-import { MEMBER_ROLES_KEY } from '../decorators/roles.decorator';
 
-@Injectable()
+@Injectable() 
 export class RolesGuard implements CanActivate {
-	constructor(private readonly reflector: Reflector) {}
+	constructor(
+		private reflector: Reflector,
+		private authService: AuthService,
+	) {}
 
-	canActivate(context: ExecutionContext): boolean {
-		const roles = this.reflector.getAllAndOverride<readonly MemberType[]>(MEMBER_ROLES_KEY, [
-			context.getHandler(),
-			context.getClass(),
-		]);
-		if (!roles?.length) return true;
+	async canActivate(context: ExecutionContext | any): Promise<boolean> {
+		const roles = this.reflector.get<string[]>('roles', context.getHandler());
+		if (!roles) return true;  
 
-		const { req } = GqlExecutionContext.create(context).getContext<{ req: AuthenticatedRequest }>();
-		if (!req.authMember) throw new UnauthorizedException(Message.NOT_AUTHENTICATED);
-		if (!roles.includes(req.authMember.memberType)) {
-			throw new ForbiddenException(Message.ONLY_SPECIFIC_ROLES_ALLOWED);
+		console.info(`--- @guard() Authentication [RolesGuard]: ${roles} ---`);
+
+		if (context.contextType === 'graphql') {
+			const request = context.getArgByIndex(2).req;
+			const bearerToken = request.headers.authorization;
+			if (!bearerToken) throw new BadRequestException(Message.TOKEN_NOT_EXIST);
+
+			const token = bearerToken.split(' ')[1],
+				authMember = await this.authService.verifyToken(token),
+				hasRole = () => roles.indexOf(authMember.memberType) > -1, // interesting logic:)
+				hasPermission: boolean = hasRole();
+
+			if (!authMember || !hasPermission) throw new ForbiddenException(Message.ONLY_SPECIFIC_ROLES_ALLOWED);
+
+			console.log('memberNick[roles] =>', authMember.memberNick);
+			request.body.authMember = authMember;
+			return true;
 		}
-		return true;
+
+		// description => http, rpc, gprs and etc are ignored
+		throw new UnauthorizedException(Message.NOT_AUTHENTICATED);
 	}
 }

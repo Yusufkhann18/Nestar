@@ -1,8 +1,8 @@
-import { Types } from 'mongoose';
+import { ObjectId } from "bson";
 
-export const availableMemberSorts = ['createdAt', 'updatedAt', 'memberLikes', 'memberViews'] as const;
-export const availableAgentSorts = [...availableMemberSorts, 'memberRank'] as const;
+export const availableAgentSorts = ['createdAt', 'updatedAt', 'memberLikes', 'memberViews', 'memberRank'];
+export const availableMemberSorts = ['createdAt', 'updatedAt', 'memberLikes', 'memberViews'];
 
-export function shapeIntoMongoObjectId(value: string | Types.ObjectId): Types.ObjectId {
-	return typeof value === 'string' ? new Types.ObjectId(value) : value;
-}
+export const shapeIntoMongoObectId = (target: any) => {
+    return typeof target === "string" ? new ObjectId(target) : target;
+}  

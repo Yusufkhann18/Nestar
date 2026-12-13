@@ -1,213 +1,156 @@
-import {
-	BadRequestException,
-	ConflictException,
-	ForbiddenException,
-	Injectable,
-	InternalServerErrorException,
-	NotFoundException,
-	UnauthorizedException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { mongo } from 'mongoose';
-import type { FilterQuery, HydratedDocument, Model, Types } from 'mongoose';
-import { shapeIntoMongoObjectId } from '../../libs/config';
-import type { Member, Members, PublicMember, PublicMembers } from '../../libs/dto/member/member';
-import type { AgentsInquiry, LoginInput, MemberInput, MembersInquiry } from '../../libs/dto/member/member.input';
-import type { MemberUpdate } from '../../libs/dto/member/member.update';
-import { Direction, Message } from '../../libs/enums/common.enum';
+import { Model, ObjectId } from 'mongoose';
+import { Member, Members } from '../../libs/dto/member/member';
+import { AgentsInquiry, LoginInput, MemberInput, MembersInquiry } from '../../libs/dto/member/member.input';
 import { MemberStatus, MemberType } from '../../libs/enums/member.enum';
-import { ViewGroup } from '../../libs/enums/view.enum';
+import { Direction, Message } from '../../libs/enums/common.enum';
 import { AuthService } from '../auth/auth.service';
+import { MemberUpdate } from '../../libs/dto/member/member.update';
+import { T } from '../../libs/types/common';
 import { ViewService } from '../view/view.service';
+import { ViewGroup } from '../../libs/enums/view.enum';
 
 @Injectable()
 export class MemberService {
-	private memberIndexes?: Promise<void>;
+    constructor(
+        @InjectModel("Member") private readonly memberModel: Model<Member>,
+        private authService: AuthService,
+        private viewService: ViewService,
+    ) {}
 
-	constructor(
-		@InjectModel('Member') private readonly memberModel: Model<Member>,
-		private readonly authService: AuthService,
-		private readonly viewService: ViewService,
-	) {}
+    public async signup(input: MemberInput): Promise<Member> {
+        input.memberPassword = await this.authService.hashPassword(input.memberPassword);
+        try {
+            const result  = await this.memberModel.create(input);
+            result.accessToken = await this.authService.createToken(result);
+            return result;
+        } catch(err) {
+            console.log("Error, Service.model:", err);
+            throw new BadRequestException(Message.USED_MEMBER_NICK_OR_PHONE);
+        }
+    }
 
-	public async signup(input: MemberInput): Promise<Member> {
-		if (input.memberType && input.memberType !== MemberType.USER) {
-			throw new BadRequestException('Public signup only supports regular members.');
-		}
+    public async login(input: LoginInput): Promise<Member> {
+        const {memberNick, memberPassword} = input;
+        const response = await this.memberModel
+            .findOne({memberNick: memberNick})
+            .select("+memberPassword")
+            .exec();
 
-		const { memberNick, memberPhone, memberAuthType } = input;
-		const memberPassword = await this.authService.hashPassword(input.memberPassword);
+        if (!response || response.memberStatus === MemberStatus.DELETE) {
+            throw new InternalServerErrorException(Message.NO_MEMBER_NICK);
+        } else if (response.memberStatus === MemberStatus.BLOCK) {
+            throw new InternalServerErrorException(Message.BLOCKED_USER);
+        }
 
-		try {
-			// Create the unique nickname and phone indexes before accepting the first signup.
-			this.memberIndexes ??= this.memberModel.createIndexes().catch((error) => {
-				this.memberIndexes = undefined;
-				throw error;
-			});
-			await this.memberIndexes;
+        const isMatch = response.memberPassword
+            ? await this.authService.comparePasswords(input.memberPassword, response.memberPassword)
+            : false;
+        if (!isMatch) throw new InternalServerErrorException(Message.WRONG_PASSWORD);
+        response.accessToken = await this.authService.createToken(response);
 
-			const member = await this.memberModel.create({
-				memberNick,
-				memberPhone,
-				memberAuthType,
-				memberPassword,
-				memberType: MemberType.USER,
-			});
-			return this.toAuthenticatedProfile(member);
-		} catch (error) {
-			if (error instanceof mongo.MongoServerError && error.code === 11000) {
-				throw new ConflictException('A member with that nickname or phone already exists.');
-			}
-			throw new InternalServerErrorException(Message.CREATE_FAILED);
-		}
-	}
+        return response;
+    }
 
-	public async login({ memberNick, memberPassword }: LoginInput): Promise<Member> {
-		let member: HydratedDocument<Member> | null;
-		try {
-			member = await this.memberModel.findOne({ memberNick }).select('+memberPassword').exec();
-		} catch {
-			throw new InternalServerErrorException(Message.SOMETHING_WENT_WRONG);
-		}
+    public async updateMember(memberId: ObjectId, input: MemberUpdate): Promise<Member> {
+        const result = await this.memberModel
+            .findOneAndUpdate(
+                {
+                    _id: memberId,
+                    memberStatus: MemberStatus.ACTIVE,
+                },
+                input,
+                {new: true},
+            )
+            .exec();
+        if(!result) throw new InternalServerErrorException(Message.UPDATE_FAILED);
+        result.accessToken = await this.authService.createToken(result);
+        return result;
+    }
 
-		if (
-			!member?.memberPassword ||
-			member.memberStatus === MemberStatus.DELETE ||
-			!(await this.authService.comparePasswords(memberPassword, member.memberPassword))
-		) {
-			throw new UnauthorizedException('Invalid nickname or password.');
-		}
+    public async getMember(memberId: ObjectId, targetId: ObjectId): Promise<Member> {
+        const search: T = {
+            _id: targetId,
+            memberStatus: {
+                $in: [MemberStatus.ACTIVE, MemberStatus.BLOCK],
+            },
+        };
 
-		if (member.memberStatus === MemberStatus.BLOCK) {
-			throw new ForbiddenException(Message.BLOCKED_USER);
-		}
+        const targetMember = await this.memberModel.findOne(search).exec();
+        if(!targetMember) throw new InternalServerErrorException(Message.NO_DATA_FOUND);
 
-		return this.toAuthenticatedProfile(member);
-	}
+        if(memberId) {
+            // view part
+            const viewInput = {memberId: memberId, viewRefId: targetId, viewGroup: ViewGroup.MEMBER};
+            const newView = await this.viewService.recordView(viewInput);
+            if(newView) {
+                await this.memberModel.findOneAndUpdate(search, {$inc: {memberViews: 1}}, {new: true}).exec();
+                targetMember.memberViews++;
+            }
+        }
 
-	public async updateMember(memberId: Types.ObjectId, input: MemberUpdate): Promise<Member> {
-		if (memberId.toHexString() !== input._id.toLowerCase()) {
-			throw new ForbiddenException(Message.NOT_ALLOWED_REQUEST);
-		}
-		if (input.memberType != null || input.memberStatus != null) {
-			throw new ForbiddenException(Message.ONLY_SPECIFIC_ROLES_ALLOWED);
-		}
-		const changes = await this.profileChanges(input);
-		const member = await this.applyMemberUpdate({ _id: memberId, memberStatus: MemberStatus.ACTIVE }, changes);
-		return this.toAuthenticatedProfile(member);
-	}
+        return targetMember;
+    }
 
-	public async getMember(targetId: Types.ObjectId, viewerId: Types.ObjectId | null): Promise<PublicMember> {
-		const match = { _id: targetId, memberStatus: { $in: [MemberStatus.ACTIVE, MemberStatus.BLOCK] } };
-		if (!viewerId) return this.requireMember(await this.memberModel.findOne(match).exec());
+    public async getAgents(memberId: ObjectId, input: AgentsInquiry): Promise<Members> {
+        const { text } = input.search;
+        const match: T = { memberType: MemberType.AGENT, memberStatus: MemberStatus.ACTIVE};
+        const sort: T = { [input?.sort ?? 'createdAt']: input?.direction ?? Direction.DESC };
 
-		const recordProfileView = () =>
-			this.memberModel.db.transaction(async (session) => {
-				const member = this.requireMember(await this.memberModel.findOne(match).session(session).exec());
-				const isNew = await this.viewService.recordView(
-					{ memberId: viewerId, viewRefId: targetId, viewGroup: ViewGroup.MEMBER },
-					session,
-				);
-				if (!isNew) return member;
+        if(text) match.memberNick = { $regex: new RegExp(text, 'i') };
+        console.log("match:", match);
 
-				const updated = await this.memberModel
-					.findOneAndUpdate(match, { $inc: { memberViews: 1 } }, { new: true, session })
-					.exec();
-				return this.requireMember(updated);
-			});
-		try {
-			return await recordProfileView();
-		} catch (error) {
-			if (!(error instanceof mongo.MongoServerError) || error.code !== 11000) throw error;
-			// A concurrent insert may win the upsert. Start a new transaction to read it.
-			return recordProfileView();
-		}
-	}
+        const result = await this.memberModel
+            .aggregate([
+                {$match: match},
+                {$sort: sort},
+                {
+                    $facet: {
+                        list: [{$skip: (input.page -1) * input.limit}, {$limit: input.limit}],
+                        metaCounter: [{$count: 'total'}],
+                    },
+                },
+            ])
+            .exec();
+            console.log('result:', result);
+            if (!result.length) throw new InternalServerErrorException(Message.NO_DATA_FOUND);
+        return result[0];
+    }
 
-	public getAgents(input: AgentsInquiry): Promise<PublicMembers> {
-		return this.listMembers(input, { memberType: MemberType.AGENT, memberStatus: MemberStatus.ACTIVE });
-	}
+    public async getAllMembersByAdmin(input: MembersInquiry): Promise<Members> {
+        const { memberStatus, memberType, text } = input.search;
+        const match: T = {};
+        const sort: T = { [input?.sort ?? 'createdAt']: input?.direction ?? Direction.DESC };
 
-	public getAllMembersByAdmin(input: MembersInquiry): Promise<Members> {
-		const { memberStatus, memberType } = input.search;
-		const match: FilterQuery<Member> = {};
-		if (memberStatus) match.memberStatus = memberStatus;
-		if (memberType) match.memberType = memberType;
-		return this.listMembers(input, match);
-	}
+        if(memberStatus) match.MemberStatus = memberStatus;
+        if(memberType) match.MemberType = memberType;
+        if(text) match.memberNick = { $regex: new RegExp(text, 'i') };
+        console.log("match:", match);
 
-	public async updateMemberByAdmin(input: MemberUpdate): Promise<Member> {
-		const changes = await this.profileChanges(input);
-		changes.memberType = input.memberType ?? undefined;
-		changes.memberStatus = input.memberStatus ?? undefined;
-		return this.applyMemberUpdate({ _id: shapeIntoMongoObjectId(input._id) }, changes);
-	}
+        const result = await this.memberModel
+            .aggregate([
+                {$match: match},
+                {$sort: sort},
+                {
+                    $facet: {
+                        list: [{$skip: (input.page -1) * input.limit}, {$limit: input.limit}],
+                        metaCounter: [{$count: 'total'}],
+                    },
+                },
+            ])
+            .exec();
+        if (!result.length) throw new InternalServerErrorException(Message.NO_DATA_FOUND);
+        
+        return result[0];
+    }
 
-	private async listMembers(input: AgentsInquiry | MembersInquiry, match: FilterQuery<Member>): Promise<Members> {
-		const { page, limit } = input;
-		const sort = input.sort ?? 'createdAt';
-		const direction = input.direction ?? Direction.DESC;
-		const text = input.search.text?.trim();
-		if (text) match.memberNick = { $regex: text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
-
-		const [result] = await this.memberModel
-			.aggregate<Members>([
-				{ $match: match },
-				{ $sort: { [sort]: direction, _id: direction } },
-				{
-					$facet: {
-						list: [{ $skip: (page - 1) * limit }, { $limit: limit }, { $project: { memberPassword: 0 } }],
-						metaCounter: [{ $count: 'total' }],
-					},
-				},
-			])
-			.exec();
-		return result ?? { list: [], metaCounter: [] };
-	}
-
-	private async profileChanges(input: MemberUpdate): Promise<Partial<Member>> {
-		const changes: Partial<Member> = {
-			memberPhone: input.memberPhone ?? undefined,
-			memberNick: input.memberNick ?? undefined,
-			memberFullName: input.memberFullName ?? undefined,
-			memberImage: input.memberImage ?? undefined,
-			memberAddress: input.memberAddress ?? undefined,
-			memberDesc: input.memberDesc ?? undefined,
-		};
-		if (input.memberPassword != null)
-			changes.memberPassword = await this.authService.hashPassword(input.memberPassword);
-		return changes;
-	}
-
-	private async applyMemberUpdate(
-		match: FilterQuery<Member>,
-		changes: Partial<Member>,
-	): Promise<HydratedDocument<Member>> {
-		if (Object.values(changes).every((value) => value === undefined)) {
-			throw new BadRequestException('Provide a member field to update.');
-		}
-		try {
-			const member = await this.memberModel
-				.findOneAndUpdate(match, { $set: changes }, { new: true, runValidators: true })
-				.exec();
-			return this.requireMember(member);
-		} catch (error) {
-			if (error instanceof mongo.MongoServerError && error.code === 11000) {
-				throw new ConflictException('A member with that nickname or phone already exists.');
-			}
-			throw error;
-		}
-	}
-
-	private requireMember(member: HydratedDocument<Member> | null): HydratedDocument<Member> {
-		if (!member) throw new NotFoundException(Message.NO_DATA_FOUND);
-		return member;
-	}
-
-	private async toAuthenticatedProfile(member: HydratedDocument<Member>): Promise<Member> {
-		const profile = member.toObject();
-		delete profile.memberPassword;
-		profile.accessToken = await this.authService.createToken(member);
-		return profile;
-	}
+    public async updateMemberByAdmin(input: MemberUpdate): Promise<Member> {
+        const result: Member | null = await this.memberModel
+            .findOneAndUpdate({_id: input._id}, input, {new: true})
+            .exec();
+        if (!result) throw new InternalServerErrorException(Message.UPDATE_FAILED);
+        return result;
+    }
 }
+ 

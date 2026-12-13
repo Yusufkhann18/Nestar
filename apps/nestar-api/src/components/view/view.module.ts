@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
-import { DatabaseModule } from '../../database/database.module';
 import { ViewService } from './view.service';
+import { MongooseModule } from '@nestjs/mongoose';
+import ViewSchema from '../../schemas/View.model';
 
 @Module({
-	imports: [DatabaseModule],
-	providers: [ViewService],
-	exports: [ViewService],
+  imports: [MongooseModule.forFeature([{ name: 'View', schema: ViewSchema}])],
+  providers: [ViewService],
+  exports: [ViewService]
 })
 export class ViewModule {}
+ 

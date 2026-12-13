@@ -26,9 +26,7 @@ export enum PropertyLocation {
 	DAEGU = 'DAEGU',
 	GYEONGJU = 'GYEONGJU',
 	GWANGJU = 'GWANGJU',
-	JEONJU = 'JEONJU',
 	CHONJU = 'CHONJU',
-	DAEJEON = 'DAEJEON',
 	DAEJON = 'DAEJON',
 	JEJU = 'JEJU',
 }

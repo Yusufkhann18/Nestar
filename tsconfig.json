@@ -18,8 +18,21 @@
     "skipLibCheck": true,
     "strict": true,
     "strictPropertyInitialization": false,
-    "types": ["node"]
+    "types": [
+      "vitest/globals",
+      "node"
+    ]
   },
-  "include": ["apps/**/*.ts"],
-  "exclude": ["node_modules", "dist", "**/*.spec.ts", "**/*.e2e-spec.ts"]
+  "files": [],
+  "references": [
+    {
+      "path": "./apps/nestar/tsconfig.app.json"
+    },
+    {
+      "path": "./apps/nestar-batch/tsconfig.app.json"
+    },
+    {
+      "path": "./tsconfig.spec.json"
+    }
+  ]
 }

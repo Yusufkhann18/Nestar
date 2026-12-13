@@ -1,19 +1,19 @@
 import { Field, InputType } from '@nestjs/graphql';
-import { IsEnum, IsNotEmpty } from 'class-validator';
-import type { Types } from 'mongoose';
+import { IsNotEmpty } from 'class-validator';
 import { ViewGroup } from '../../enums/view.enum';
+import type { ObjectId } from 'mongoose';
 
 @InputType()
 export class ViewInput {
-	@IsNotEmpty()
-	@Field(() => String)
-	memberId: Types.ObjectId;
+  @IsNotEmpty()
+  @Field(() => String)
+  memberId: ObjectId;
 
-	@IsNotEmpty()
-	@Field(() => String)
-	viewRefId: Types.ObjectId;
+  @IsNotEmpty()
+  @Field(() => String)
+  viewRefId: ObjectId;
 
-	@IsEnum(ViewGroup)
-	@Field(() => ViewGroup)
-	viewGroup: ViewGroup;
+  @IsNotEmpty()
+  @Field(() => ViewGroup)
+  viewGroup: ViewGroup;
 }
