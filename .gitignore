@@ -1,3 +1,6 @@
+# Locally stored images
+/uploads/
+
 # compiled output
 /dist
 /node_modules

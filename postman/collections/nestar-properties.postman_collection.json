@@ -1,0 +1,79 @@
+{
+	"info": {
+		"name": "Nestar Properties and Image Uploads",
+		"description": "Set baseUrl to your Nestar API and enter an agent JWT as the local value of agentToken. Choose files in the upload requests. Copy a returned property image path into propertyImage before creating a listing.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"auth": {
+		"type": "bearer",
+		"bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }]
+	},
+	"variable": [
+		{ "key": "baseUrl", "value": "http://localhost:3000", "type": "string" },
+		{ "key": "agentToken", "value": "", "type": "string" },
+		{ "key": "memberUploadTarget", "value": "member", "type": "string" },
+		{ "key": "propertyUploadTarget", "value": "property", "type": "string" },
+		{ "key": "propertyImage", "value": "", "type": "string" }
+	],
+	"item": [
+		{
+			"name": "Upload an image",
+			"request": {
+				"method": "POST",
+				"url": "{{baseUrl}}/graphql",
+				"description": "Choose one local image for file field 0. The default upload target is member.",
+				"header": [{ "key": "Apollo-Require-Preflight", "value": "true" }],
+				"body": {
+					"mode": "formdata",
+					"formdata": [
+						{
+							"key": "operations",
+							"type": "text",
+							"value": "{\"query\":\"mutation ImageUploader($file: Upload!, $target: String!) { imageUploader(file: $file, target: $target) }\",\"variables\":{\"file\":null,\"target\":\"{{memberUploadTarget}}\"}}"
+						},
+						{ "key": "map", "type": "text", "value": "{\"0\":[\"variables.file\"]}" },
+						{ "key": "0", "type": "file", "src": null }
+					]
+				}
+			}
+		},
+		{
+			"name": "Upload two images",
+			"request": {
+				"method": "POST",
+				"url": "{{baseUrl}}/graphql",
+				"description": "Choose one local image for each of file fields 0 and 1. The default upload target is property.",
+				"header": [{ "key": "Apollo-Require-Preflight", "value": "true" }],
+				"body": {
+					"mode": "formdata",
+					"formdata": [
+						{
+							"key": "operations",
+							"type": "text",
+							"value": "{\"query\":\"mutation ImagesUploader($files: [Upload!]!, $target: String!) { imagesUploader(files: $files, target: $target) }\",\"variables\":{\"files\":[null,null],\"target\":\"{{propertyUploadTarget}}\"}}"
+						},
+						{ "key": "map", "type": "text", "value": "{\"0\":[\"variables.files.0\"],\"1\":[\"variables.files.1\"]}" },
+						{ "key": "0", "type": "file", "src": null },
+						{ "key": "1", "type": "file", "src": null }
+					]
+				}
+			}
+		},
+		{
+			"name": "Create Property",
+			"request": {
+				"method": "POST",
+				"url": "{{baseUrl}}/graphql",
+				"description": "Set propertyImage to a path returned by the property image upload before sending.",
+				"header": [{ "key": "Content-Type", "value": "application/json" }],
+				"body": {
+					"mode": "graphql",
+					"graphql": {
+						"query": "mutation CreateProperty($input: PropertyInput!) {\n  createProperty(input: $input) {\n    _id\n    propertyType\n    propertyStatus\n    propertyTitle\n    propertyImages\n  }\n}",
+						"variables": "{\n  \"input\": {\n    \"propertyType\": \"VILLA\",\n    \"propertyLocation\": \"BUSAN\",\n    \"propertyAddress\": \"Example address, Busan\",\n    \"propertyTitle\": \"Example Busan villa\",\n    \"propertyPrice\": 320000000,\n    \"propertySquare\": 85,\n    \"propertyBeds\": 2,\n    \"propertyRooms\": 3,\n    \"propertyImages\": [\"{{propertyImage}}\"]\n  }\n}"
+					}
+				}
+			}
+		}
+	]
+}

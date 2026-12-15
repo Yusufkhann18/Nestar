@@ -28,6 +28,8 @@ export enum PropertyLocation {
 	GWANGJU = 'GWANGJU',
 	CHONJU = 'CHONJU',
 	DAEJON = 'DAEJON',
+	JEONJU = 'JEONJU',
+	DAEJEON = 'DAEJEON',
 	JEJU = 'JEJU',
 }
 registerEnumType(PropertyLocation, {

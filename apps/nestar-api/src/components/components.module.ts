@@ -7,10 +7,14 @@ import { LikeModule } from './like/like.module';
 import { ViewModule } from './view/view.module';
 import { CommentModule } from './comment/comment.module';
 import { FollowModule } from './follow/follow.module';
+import { ImageUploadModule } from './image-upload/image-upload.module';
+import { PropertyCreationModule } from './property/property-creation.module';
 
 @Module({
   imports: [
     MemberModule, // Member MVC
+    ImageUploadModule,
+    PropertyCreationModule,
     PropertyModule, // Property MVC
     AuthModule, 
     BoardArticleModule, 
