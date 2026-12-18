@@ -1,7 +1,6 @@
-import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { createHash } from 'node:crypto';
-import { Types, isObjectIdOrHexString, mongo } from 'mongoose';
+import { Types, isObjectIdOrHexString } from 'mongoose';
 import type { FilterQuery, Model } from 'mongoose';
 import type { Member } from '../../libs/dto/member/member';
 import type { Properties, Property } from '../../libs/dto/property/property';
@@ -11,29 +10,34 @@ import type {
 	AllPropertiesInquiry,
 	PropertiesInquiry,
 } from '../../libs/dto/property/property-query.input';
-import type { View } from '../../libs/dto/view/view';
 import { Direction, Message } from '../../libs/enums/common.enum';
 import { MemberStatus } from '../../libs/enums/member.enum';
 import { PropertyStatus } from '../../libs/enums/property.enum';
-import { ViewGroup } from '../../libs/enums/view.enum';
+import { PropertyViewService } from './property-view.service';
+
+const ownerProjection = { memberPassword: 0, accessToken: 0, authorization: 0 } as const;
+const publicOwnerFilter = { memberStatus: { $in: [MemberStatus.ACTIVE, MemberStatus.BLOCK] } };
 
 @Injectable()
 export class PropertyQueryService {
 	constructor(
 		@InjectModel('Property') private readonly propertyModel: Model<Property>,
 		@InjectModel('Member') private readonly memberModel: Model<Member>,
-		@InjectModel('View') private readonly viewModel: Model<View>,
+		private readonly propertyViewService: PropertyViewService,
 	) {}
 
 	public async getProperty(propertyId: Types.ObjectId, viewerId?: Types.ObjectId): Promise<Property> {
-		const match = { _id: propertyId, propertyStatus: PropertyStatus.ACTIVE };
 		const property = viewerId
-			? await this.getPropertyWithView(match, viewerId)
-			: this.requireProperty(await this.propertyModel.findOne(match).lean<Property>().exec());
+			? await this.propertyViewService.readActiveProperty(propertyId, viewerId)
+			: await this.propertyModel
+					.findOne({ _id: propertyId, propertyStatus: PropertyStatus.ACTIVE })
+					.lean<Property>()
+					.exec();
+		if (!property) throw new NotFoundException(Message.NO_DATA_FOUND);
 
 		const owner = await this.memberModel
-			.findOne({ _id: property.memberId, memberStatus: { $in: [MemberStatus.ACTIVE, MemberStatus.BLOCK] } })
-			.select({ memberPassword: 0, accessToken: 0, authorization: 0 })
+			.findOne({ _id: property.memberId, ...publicOwnerFilter })
+			.select(ownerProjection)
 			.lean<Member>()
 			.exec();
 		property.memberData = owner ?? undefined;
@@ -83,7 +87,7 @@ export class PropertyQueryService {
 			}
 			match.$or = options.map((option) => ({ [option]: true }));
 		}
-		return this.listProperties(match, input);
+		return this.listProperties(match, input, true);
 	}
 
 	public getAgentProperties(memberId: Types.ObjectId, input: AgentPropertiesInquiry): Promise<Properties> {
@@ -109,6 +113,7 @@ export class PropertyQueryService {
 	private async listProperties(
 		match: FilterQuery<Property>,
 		input: PropertiesInquiry | AgentPropertiesInquiry | AllPropertiesInquiry,
+		publicOwnersOnly = false,
 	): Promise<Properties> {
 		const { page, limit } = input;
 		if (!Number.isInteger(page) || page < 1 || page > 10_000 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
@@ -119,6 +124,9 @@ export class PropertyQueryService {
 		if (!availablePropertySorts.includes(sort) || (direction !== Direction.ASC && direction !== Direction.DESC)) {
 			throw new BadRequestException('Invalid property sort.');
 		}
+		const ownerPipeline = publicOwnersOnly
+			? [{ $match: publicOwnerFilter }, { $project: ownerProjection }]
+			: [{ $project: ownerProjection }];
 		const [result] = await this.propertyModel
 			.aggregate<Properties>([
 				{ $match: match },
@@ -133,7 +141,7 @@ export class PropertyQueryService {
 									from: 'members',
 									localField: 'memberId',
 									foreignField: '_id',
-										pipeline: [{ $project: { memberPassword: 0, accessToken: 0, authorization: 0 } }],
+									pipeline: ownerPipeline,
 									as: 'memberData',
 								},
 							},
@@ -148,56 +156,5 @@ export class PropertyQueryService {
 			list: result?.list ?? [],
 			metaCounter: result?.metaCounter?.length ? result.metaCounter : [{ total: 0 }],
 		};
-	}
-
-	private async getPropertyWithView(
-		match: { _id: Types.ObjectId; propertyStatus: PropertyStatus },
-		viewerId: Types.ObjectId,
-	): Promise<Property> {
-		const identity = { memberId: viewerId, viewGroup: ViewGroup.PROPERTY, viewRefId: match._id };
-		// Use MongoDB's existing _id index for concurrent inserts, even when autoIndex is disabled.
-		const key = `${viewerId.toHexString()}:${ViewGroup.PROPERTY}:${match._id.toHexString()}`;
-		const viewId = new Types.ObjectId(createHash('sha256').update(key).digest('hex').slice(0, 24));
-		const readAndRecord = () =>
-			this.propertyModel.db.transaction(async (session) => {
-				const property = this.requireProperty(
-					await this.propertyModel.findOne(match).session(session).lean<Property>().exec(),
-				);
-				// Older views have generated IDs, so check their logical identity before upserting.
-				if (await this.viewModel.exists(identity).session(session).exec()) return property;
-
-				const now = new Date();
-				const view = await this.viewModel
-					.updateOne(
-						{ _id: viewId },
-						{ $setOnInsert: { ...identity, createdAt: now, updatedAt: now } },
-						{ upsert: true, session, timestamps: false },
-					)
-					.exec();
-				if (view.upsertedCount !== 1) {
-					if (!(await this.viewModel.exists(identity).session(session).exec())) {
-						throw new InternalServerErrorException('Could not record property view.');
-					}
-					return property;
-				}
-				return this.requireProperty(
-					await this.propertyModel
-						.findOneAndUpdate(match, { $inc: { propertyViews: 1 } }, { new: true, session })
-						.lean<Property>()
-						.exec(),
-				);
-			});
-		try {
-			return await readAndRecord();
-		} catch (error) {
-			if (!(error instanceof mongo.MongoServerError) || error.code !== 11000) throw error;
-			// A concurrent transaction may have inserted the same view first.
-			return readAndRecord();
-		}
-	}
-
-	private requireProperty(property: Property | null): Property {
-		if (!property) throw new NotFoundException(Message.NO_DATA_FOUND);
-		return property;
 	}
 }
