@@ -1,4 +1,5 @@
-import { Module } from '@nestjs/common';
+import { HttpException, Module } from '@nestjs/common';
+import { unwrapResolverError } from '@apollo/server/errors';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import {ConfigModule} from '@nestjs/config';
@@ -8,6 +9,7 @@ import { AppResolver } from './app.resolver';
 import { ComponentsModule } from './components/components.module';
 import { DatabaseModule } from './database/database.module';
 import { T } from './libs/types/common';
+import { Message } from './libs/enums/common.enum';
 @Module({
   imports: [
     ConfigModule.forRoot(), // EXTERNAL
@@ -16,13 +18,16 @@ import { T } from './libs/types/common';
     playground: true,
     uploads: false,
     autoSchemaFile: true,
-    formatError: (error: T) => { 
+    formatError: (error: T, originalError: unknown) => {
+      const code = error?.extensions?.code ?? 'INTERNAL_SERVER_ERROR';
+      const cause = unwrapResolverError(originalError);
       const graphQLFormattedError = {
-        code: error?.extensions.code,
+        code,
         message: 
-          error?.extensions?.exception?.response?.message || error?.extensions?.response?.message || error?.message,
+          code === 'INTERNAL_SERVER_ERROR' && !(cause instanceof HttpException)
+            ? Message.SOMETHING_WENT_WRONG
+            : error?.extensions?.exception?.response?.message || error?.extensions?.response?.message || error?.message,
       };
-      console.log("GRAPHQL GLOBAL ERR:", graphQLFormattedError);
       return graphQLFormattedError;
     },
   }), ComponentsModule, // HTTP CONNECTION

@@ -1,4 +1,4 @@
-import {Mutation, Query, Resolver} from '@nestjs/graphql';
+import {Query, Resolver} from '@nestjs/graphql';
 
 @Resolver() // it makes the class resolver . Boyutuvchi
 export class AppResolver {

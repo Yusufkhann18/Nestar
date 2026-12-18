@@ -23,7 +23,7 @@ export class ImageUploadService {
 			throw new BadRequestException(`Upload between 1 and ${maxImageCount} images.`);
 		}
 
-		const uploads = await Promise.all(files);
+		const uploads = await Promise.all(files.map((file) => Promise.resolve(file)));
 		const directory = join(imageUploadDirectory, target);
 		await mkdir(directory, { recursive: true });
 		const names: string[] = [];

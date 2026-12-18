@@ -1,39 +1,18 @@
-import { Injectable, NestInterceptor, ExecutionContext, CallHandler, Logger } from '@nestjs/common';
-import { GqlContextType, GqlExecutionContext } from '@nestjs/graphql';
-import { Observable } from 'rxjs';
-import { tap } from 'rxjs/operators';
+import { CallHandler, ExecutionContext, Injectable, Logger, NestInterceptor } from '@nestjs/common';
+import { GqlExecutionContext } from '@nestjs/graphql';
+import type { GqlContextType } from '@nestjs/graphql';
+import type { GraphQLResolveInfo } from 'graphql';
+import type { Observable } from 'rxjs';
+import { finalize } from 'rxjs/operators';
 
 @Injectable()
-export class LoggingInterceptor implements NestInterceptor { // interface dan child yasaganda implement use.
-    private readonly logger: Logger = new Logger();
+export class LoggingInterceptor implements NestInterceptor {
+	private readonly logger = new Logger(LoggingInterceptor.name);
 
-    public intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
-        const recordTime = Date.now();
-        const requestType = context.getType<GqlContextType>();
-
-        if (requestType === "http") {
-            /* Develop when needed. */
-        }   else if (requestType === "graphql") {
-            /* 1 Print Request */
-            const gqlContext = GqlExecutionContext.create(context);
-            console.log("gqlContext =>", gqlContext.getContext().req.body);
-            this.logger.log(`Type ${this.stringify(gqlContext.getContext().req.body)}`, "REQUEST");
-            
-            /* 2 Error handling via GraphQL */
-            /* 3 No Errors, giving Response below */
-
-            return next.handle().pipe(
-                tap((context) => {
-                    const responseTime = Date.now() - recordTime;
-                    this.logger.log(`${this.stringify(context)} - ${responseTime}ms \n\n`, "RESPONSE");
-                }),
-            );
-        }
-
-        return next.handle();
-    }
-
-    private stringify(context: ExecutionContext): string {
-        return JSON.stringify(context).slice(0, 75);
-    }
+	public intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
+		if (context.getType<GqlContextType>() !== 'graphql') return next.handle();
+		const start = Date.now();
+		const operation = GqlExecutionContext.create(context).getInfo<GraphQLResolveInfo>()?.fieldName ?? 'GraphQL';
+		return next.handle().pipe(finalize(() => this.logger.log(`${operation} ${Date.now() - start}ms`)));
+	}
 }

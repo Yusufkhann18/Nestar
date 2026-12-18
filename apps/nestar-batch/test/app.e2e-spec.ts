@@ -1,29 +1,25 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { App } from 'supertest/types.js';
-import { NestarBatchModule } from './../src/nestar-batch.module.js';
+import { NestarBatchModule } from '../src/nestar-batch.module';
 
 describe('NestarBatchController (e2e)', () => {
-  let app: INestApplication<App>;
+	let app: INestApplication;
 
-  beforeEach(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [NestarBatchModule],
-    }).compile();
+	beforeAll(async () => {
+		const moduleFixture = await Test.createTestingModule({
+			imports: [NestarBatchModule],
+		}).compile();
 
-    app = moduleFixture.createNestApplication();
-    await app.init();
-  });
+		app = moduleFixture.createNestApplication();
+		await app.init();
+	});
 
-  it('/ (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
-  });
+	it('/ (GET)', () => {
+		return request(app.getHttpServer()).get('/').expect(200).expect('Hello World!');
+	});
 
-  afterEach(async () => {
-    await app.close();
-  });
+	afterAll(async () => {
+		await app?.close();
+	});
 });

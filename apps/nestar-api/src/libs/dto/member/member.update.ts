@@ -1,14 +1,13 @@
   import { Field, InputType } from "@nestjs/graphql";
-  import { IsNotEmpty, IsOptional, Length } from "class-validator";
-  import { MemberAuthType, MemberStatus, MemberType } from "../../enums/member.enum";
-import { Types } from "mongoose";
-  
+  import { IsMongoId, IsOptional, Length } from "class-validator";
+  import { MemberStatus, MemberType } from "../../enums/member.enum";
+
 @InputType()
 export class MemberUpdate {
 
-    @IsNotEmpty()
+    @IsMongoId()
     @Field(() => String)
-    _id: Types.ObjectId
+    _id: string;
 
     @IsOptional()
     @Field(() => MemberType, {nullable: true})
