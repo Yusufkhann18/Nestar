@@ -1,0 +1,444 @@
+{
+  "info": {
+    "name": "Nestar Articles and Comments",
+    "description": "Set baseUrl and your member/admin JWTs locally. Create an article and comment first; their IDs are saved as collection variables on success. Run Article cleanup only for records you intend to remove.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "memberToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "articleId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "commentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "articleImage",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Articles",
+      "item": [
+        {
+          "name": "Create Article",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/graphql",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Create an article as an active member. The article ID is saved to articleId.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation CreateBoardArticle($input: BoardArticleInput!) {\n  createBoardArticle(input: $input) { _id articleCategory articleStatus articleTitle articleContent articleImage articleViews articleLikes articleComments memberId }\n}",
+                "variables": "{\n  \"input\": {\n    \"articleCategory\": \"FREE\",\n    \"articleTitle\": \"Example board article\",\n    \"articleContent\": \"An example discussion about apartments.\"\n  }\n}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const result = pm.response.json().data?.createBoardArticle;",
+                  "if (result?._id) pm.collectionVariables.set('articleId', result._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Article",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/graphql",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Public article read. Choose a member bearer token on this request to record a signed-in view.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query GetBoardArticle($articleId: String!) {\n  getBoardArticle(articleId: $articleId) { _id articleCategory articleStatus articleTitle articleContent articleImage articleViews articleLikes articleComments memberId  memberData { _id memberNick }}\n}",
+                "variables": "{\n  \"articleId\": \"{{articleId}}\"\n}"
+              }
+            }
+          }
+        },
+        {
+          "name": "List Articles",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/graphql",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Search active articles by category, text or member ID.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query GetBoardArticles($input: BoardArticlesInquiry!) {\n  getBoardArticles(input: $input) { list { _id articleCategory articleStatus articleTitle articleContent articleImage articleViews articleLikes articleComments memberId  memberData { _id memberNick } } metaCounter { total } }\n}",
+                "variables": "{\n  \"input\": {\n    \"page\": 1,\n    \"limit\": 10,\n    \"search\": {\n      \"articleCategory\": \"FREE\"\n    }\n  }\n}"
+              }
+            }
+          }
+        },
+        {
+          "name": "Update Own Article",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/graphql",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Update an active article owned by the token's member.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation UpdateBoardArticle($input: BoardArticleUpdate!) {\n  updateBoardArticle(input: $input) { _id articleCategory articleStatus articleTitle articleContent articleImage articleViews articleLikes articleComments memberId }\n}",
+                "variables": "{\n  \"input\": {\n    \"_id\": \"{{articleId}}\",\n    \"articleTitle\": \"Updated discussion title\"\n  }\n}"
+              }
+            }
+          }
+        },
+        {
+          "name": "List Articles by Admin",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/graphql",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "List articles with optional status/category filters as an administrator.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query GetAllBoardArticlesByAdmin($input: AllBoardArticlesInquiry!) {\n  getAllBoardArticlesByAdmin(input: $input) { list { _id articleCategory articleStatus articleTitle articleContent articleImage articleViews articleLikes articleComments memberId  memberData { _id memberNick } } metaCounter { total } }\n}",
+                "variables": "{\n  \"input\": {\n    \"page\": 1,\n    \"limit\": 10,\n    \"search\": {}\n  }\n}"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Comments",
+      "item": [
+        {
+          "name": "Create Comment",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/graphql",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Create using an active target. For a property or member, change group and reference ID accordingly.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation CreateComment($input: CommentInput!) {\n  createComment(input: $input) { _id commentStatus commentGroup commentContent commentRefId memberId }\n}",
+                "variables": "{\n  \"input\": {\n    \"commentGroup\": \"ARTICLE\",\n    \"commentRefId\": \"{{articleId}}\",\n    \"commentContent\": \"This is an example comment.\"\n  }\n}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const result = pm.response.json().data?.createComment;",
+                  "if (result?._id) pm.collectionVariables.set('commentId', result._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Comments",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/graphql",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "List active comments by reference ID and optional group.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query GetComments($input: CommentsInquiry!) {\n  getComments(input: $input) { list { _id commentStatus commentGroup commentContent commentRefId memberId  memberData { _id memberNick } } metaCounter { total } }\n}",
+                "variables": "{\n  \"input\": {\n    \"page\": 1,\n    \"limit\": 10,\n    \"search\": {\n      \"commentRefId\": \"{{articleId}}\",\n      \"commentGroup\": \"ARTICLE\"\n    }\n  }\n}"
+              }
+            }
+          }
+        },
+        {
+          "name": "Update Own Comment",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/graphql",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Update a comment owned by the token's member.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation UpdateComment($input: CommentUpdate!) {\n  updateComment(input: $input) { _id commentStatus commentGroup commentContent commentRefId memberId }\n}",
+                "variables": "{\n  \"input\": {\n    \"_id\": \"{{commentId}}\",\n    \"commentContent\": \"An updated example comment.\"\n  }\n}"
+              }
+            }
+          }
+        },
+        {
+          "name": "Remove Comment by Admin",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/graphql",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Permanently remove the selected comment as an administrator.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation RemoveCommentByAdmin($commentId: String!) {\n  removeCommentByAdmin(commentId: $commentId) { _id commentStatus commentGroup commentContent commentRefId memberId }\n}",
+                "variables": "{\n  \"commentId\": \"{{commentId}}\"\n}"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Article cleanup",
+      "item": [
+        {
+          "name": "Soft Delete Article by Admin",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/graphql",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Mark an active article DELETE before permanent removal.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation UpdateBoardArticleByAdmin($input: BoardArticleUpdate!) {\n  updateBoardArticleByAdmin(input: $input) { _id articleCategory articleStatus articleTitle articleContent articleImage articleViews articleLikes articleComments memberId }\n}",
+                "variables": "{\n  \"input\": {\n    \"_id\": \"{{articleId}}\",\n    \"articleStatus\": \"DELETE\"\n  }\n}"
+              }
+            }
+          }
+        },
+        {
+          "name": "Permanently Remove Deleted Article",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/graphql",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Permanently remove the selected DELETE article.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation RemoveBoardArticleByAdmin($articleId: String!) {\n  removeBoardArticleByAdmin(articleId: $articleId) { _id articleCategory articleStatus articleTitle articleContent articleImage articleViews articleLikes articleComments memberId }\n}",
+                "variables": "{\n  \"articleId\": \"{{articleId}}\"\n}"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Upload Article Image",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/graphql",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{memberToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "description": "Choose a local JPEG or PNG. The returned path can be used as articleImage in a create/update request.",
+        "header": [
+          {
+            "key": "Apollo-Require-Preflight",
+            "value": "true"
+          }
+        ],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "operations",
+              "type": "text",
+              "value": "{\"query\":\"mutation ImageUploader($file: Upload!, $target: String!) { imageUploader(file: $file, target: $target) }\",\"variables\":{\"file\":null,\"target\":\"article\"}}"
+            },
+            {
+              "key": "map",
+              "type": "text",
+              "value": "{\"0\":[\"variables.file\"]}"
+            },
+            {
+              "key": "0",
+              "type": "file",
+              "src": null
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

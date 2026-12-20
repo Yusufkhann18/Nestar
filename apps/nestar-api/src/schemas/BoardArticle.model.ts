@@ -53,4 +53,8 @@ const BoardArticleSchema = new Schema(
 	{ timestamps: true, collection: 'boardArticles' },
 );
 
+BoardArticleSchema.index({ articleStatus: 1, createdAt: -1, _id: -1 });
+BoardArticleSchema.index({ memberId: 1, articleStatus: 1, createdAt: -1, _id: -1 });
+BoardArticleSchema.index({ articleCategory: 1, articleStatus: 1, createdAt: -1, _id: -1 });
+
 export default BoardArticleSchema;

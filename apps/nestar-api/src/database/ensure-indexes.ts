@@ -1,6 +1,8 @@
 import '../libs/startup-environment';
 import { createConnection, mongo } from 'mongoose';
 import type { Schema } from 'mongoose';
+import BoardArticleSchema from '../schemas/BoardArticle.model';
+import CommentSchema from '../schemas/Comment.model';
 import FollowSchema from '../schemas/Follow.model';
 import LikeSchema from '../schemas/Like.model';
 import MemberSchema from '../schemas/Member.modul';
@@ -10,6 +12,8 @@ import ViewSchema from '../schemas/View.model';
 const collections = [
 	['members', MemberSchema],
 	['properties', PropertySchema],
+	['boardArticles', BoardArticleSchema],
+	['comments', CommentSchema],
 	['views', ViewSchema],
 	['likes', LikeSchema],
 	['follows', FollowSchema],

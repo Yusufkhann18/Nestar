@@ -41,6 +41,30 @@ describe('AppController (e2e)', () => {
 			.expect({ data: { sayHello: 'GraphQL API Server' } });
 	});
 
+	it('exposes the article and comment operations in the application schema', async () => {
+		const response = await request(app.getHttpServer())
+			.post('/graphql')
+			.send({ query: '{ __schema { queryType { fields { name } } mutationType { fields { name } } } }' })
+			.expect(200);
+		expect(response.body.errors).toBeUndefined();
+		const schema = response.body.data.__schema;
+		expect(schema.queryType.fields).toEqual(expect.arrayContaining([
+			{ name: 'getBoardArticle' },
+			{ name: 'getBoardArticles' },
+			{ name: 'getAllBoardArticlesByAdmin' },
+			{ name: 'getComments' },
+		]));
+		expect(schema.mutationType.fields).toEqual(expect.arrayContaining([
+			{ name: 'createBoardArticle' },
+			{ name: 'updateBoardArticle' },
+			{ name: 'updateBoardArticleByAdmin' },
+			{ name: 'removeBoardArticleByAdmin' },
+			{ name: 'createComment' },
+			{ name: 'updateComment' },
+			{ name: 'removeCommentByAdmin' },
+		]));
+	});
+
 	afterAll(async () => {
 		try {
 			await app?.close();
