@@ -8,6 +8,7 @@ import { ViewModule } from './view/view.module';
 import { CommentModule } from './comment/comment.module';
 import { FollowModule } from './follow/follow.module';
 import { ImageUploadModule } from './image-upload/image-upload.module';
+import { SocialStateModule } from './social-state/social-state.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { ImageUploadModule } from './image-upload/image-upload.module';
     ViewModule, 
     CommentModule, 
     FollowModule, 
+    SocialStateModule,
   ]
 })
 export class ComponentsModule {}

@@ -1,0 +1,268 @@
+{
+  "info": {
+    "name": "Nestar Likes and Follows",
+    "description": "Set baseUrl and memberToken locally. Fill the IDs with records you intend to interact with. Like mutations toggle your own like. Follow requests create or remove your own directed subscription.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "memberToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "memberId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "propertyId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "articleId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "viewerId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Like",
+      "item": [
+        {
+          "name": "Toggle Member Like",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/graphql",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Toggle a like on the specified active member.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation LikeTargetMember($memberId: String!) {\n  likeTargetMember(memberId: $memberId) { _id memberNick memberLikes meLiked { memberId likeRefId myFavorite } }\n}",
+                "variables": "{\n  \"memberId\": \"{{memberId}}\"\n}"
+              }
+            }
+          }
+        },
+        {
+          "name": "Toggle Property Like",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/graphql",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Toggle a like on an active property.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation LikeTargetProperty($propertyId: String!) {\n  likeTargetProperty(propertyId: $propertyId) { _id propertyTitle propertyLikes meLiked { memberId likeRefId myFavorite } }\n}",
+                "variables": "{\n  \"propertyId\": \"{{propertyId}}\"\n}"
+              }
+            }
+          }
+        },
+        {
+          "name": "Toggle Article Like",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/graphql",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Toggle a like on an active board article.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation LikeTargetBoardArticle($articleId: String!) {\n  likeTargetBoardArticle(articleId: $articleId) { _id articleTitle articleLikes meLiked { memberId likeRefId myFavorite } }\n}",
+                "variables": "{\n  \"articleId\": \"{{articleId}}\"\n}"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Follow",
+      "item": [
+        {
+          "name": "Subscribe to Member",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/graphql",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Follow the specified active member using your authenticated identity.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation Subscribe($input: String!) {\n  subscribe(input: $input) { _id followingId followerId createdAt updatedAt }\n}",
+                "variables": "{\n  \"input\": \"{{memberId}}\"\n}"
+              }
+            }
+          }
+        },
+        {
+          "name": "Get Member Followings",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/graphql",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "List the members followed by viewerId. Personalized fields describe each returned following member.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query GetMemberFollowings($input: FollowInquiry!) {\n  getMemberFollowings(input: $input) { list { _id followingId followerId createdAt updatedAt meLiked { memberId likeRefId myFavorite } meFollowed { followingId followerId myFollowing } followingData { _id memberNick memberFollowers memberFollowings meLiked { memberId likeRefId myFavorite } meFollowed { followingId followerId myFollowing } } } metaCounter { total } }\n}",
+                "variables": "{\n  \"input\": {\n    \"page\": 1,\n    \"limit\": 10,\n    \"search\": {\n      \"followerId\": \"{{viewerId}}\"\n    }\n  }\n}"
+              }
+            }
+          }
+        },
+        {
+          "name": "Get Member Followers",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/graphql",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "List the selected member's followers. Personalized fields describe each returned follower member.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query GetMemberFollowers($input: FollowInquiry!) {\n  getMemberFollowers(input: $input) { list { _id followingId followerId createdAt updatedAt meLiked { memberId likeRefId myFavorite } meFollowed { followingId followerId myFollowing } followerData { _id memberNick memberFollowers memberFollowings meLiked { memberId likeRefId myFavorite } meFollowed { followingId followerId myFollowing } } } metaCounter { total } }\n}",
+                "variables": "{\n  \"input\": {\n    \"page\": 1,\n    \"limit\": 10,\n    \"search\": {\n      \"followingId\": \"{{memberId}}\"\n    }\n  }\n}"
+              }
+            }
+          }
+        },
+        {
+          "name": "Unsubscribe from Member",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/graphql",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Remove your subscription to the selected member.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation Unsubscribe($input: String!) {\n  unsubscribe(input: $input) { _id followingId followerId }\n}",
+                "variables": "{\n  \"input\": \"{{memberId}}\"\n}"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

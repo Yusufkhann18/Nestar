@@ -65,6 +65,34 @@ describe('AppController (e2e)', () => {
 		]));
 	});
 
+	it('exposes like and follow operations and viewer-specific response fields', async () => {
+		const response = await request(app.getHttpServer())
+			.post('/graphql')
+			.send({ query: `{ __schema { queryType { fields { name } } mutationType { fields { name } } }
+				member: __type(name: "Member") { fields { name } }
+				property: __type(name: "Property") { fields { name } }
+				article: __type(name: "BoardArticle") { fields { name } }
+				follower: __type(name: "Follower") { fields { name } }
+				following: __type(name: "Following") { fields { name } }
+			}` })
+			.expect(200);
+		expect(response.body.errors).toBeUndefined();
+		const data = response.body.data;
+		expect(data.__schema.queryType.fields).toEqual(expect.arrayContaining([
+			{ name: 'getMemberFollowers' }, { name: 'getMemberFollowings' },
+		]));
+		expect(data.__schema.mutationType.fields).toEqual(expect.arrayContaining([
+			{ name: 'likeTargetMember' }, { name: 'likeTargetProperty' }, { name: 'likeTargetBoardArticle' },
+			{ name: 'subscribe' }, { name: 'unsubscribe' },
+		]));
+		for (const type of [data.member, data.property, data.article, data.follower, data.following]) {
+			expect(type.fields).toContainEqual({ name: 'meLiked' });
+		}
+		for (const type of [data.member, data.follower, data.following]) {
+			expect(type.fields).toContainEqual({ name: 'meFollowed' });
+		}
+	});
+
 	afterAll(async () => {
 		try {
 			await app?.close();
