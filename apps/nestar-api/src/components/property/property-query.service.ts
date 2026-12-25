@@ -1,13 +1,18 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Types, isObjectIdOrHexString } from 'mongoose';
-import type { FilterQuery, Model } from 'mongoose';
+import type { FilterQuery, Model, PipelineStage } from 'mongoose';
+import type { Like } from '../../libs/dto/like/like';
+import type { View } from '../../libs/dto/view/view';
+import { LikeGroup } from '../../libs/enums/like.enum';
+import { ViewGroup } from '../../libs/enums/view.enum';
 import type { Member } from '../../libs/dto/member/member';
 import type { Properties, Property } from '../../libs/dto/property/property';
 import { availableOptions, availablePropertySorts } from '../../libs/dto/property/property-query.input';
 import type {
 	AgentPropertiesInquiry,
 	AllPropertiesInquiry,
+	OrdinaryInquiry,
 	PropertiesInquiry,
 } from '../../libs/dto/property/property-query.input';
 import { Direction, Message } from '../../libs/enums/common.enum';
@@ -23,6 +28,8 @@ export class PropertyQueryService {
 	constructor(
 		@InjectModel('Property') private readonly propertyModel: Model<Property>,
 		@InjectModel('Member') private readonly memberModel: Model<Member>,
+		@InjectModel('Like') private readonly likeModel: Model<Like>,
+		@InjectModel('View') private readonly viewModel: Model<View>,
 		private readonly propertyViewService: PropertyViewService,
 	) {}
 
@@ -90,6 +97,40 @@ export class PropertyQueryService {
 		return this.listProperties(match, input, true);
 	}
 
+	public getFavorites(memberId: Types.ObjectId, input: OrdinaryInquiry): Promise<Properties> {
+		return this.history(memberId, input, 'likes');
+	}
+
+	public getVisited(memberId: Types.ObjectId, input: OrdinaryInquiry): Promise<Properties> {
+		return this.history(memberId, input, 'views');
+	}
+
+	private history(memberId: Types.ObjectId, input: OrdinaryInquiry, source: 'likes' | 'views'): Promise<Properties> {
+		const favorite = source === 'likes';
+		const group = favorite ? { likeGroup: LikeGroup.PROPERTY } : { viewGroup: ViewGroup.PROPERTY };
+		return this.paginate(
+			favorite ? this.likeModel : this.viewModel,
+			input,
+			[
+				{ $match: { memberId, ...group } },
+				{ $sort: { updatedAt: -1, _id: -1 } },
+				{
+					$lookup: {
+						from: 'properties',
+						localField: favorite ? 'likeRefId' : 'viewRefId',
+						foreignField: '_id',
+						pipeline: [{ $match: { propertyStatus: { $ne: PropertyStatus.DELETE } } }],
+						as: 'property',
+					},
+				},
+				// Remove stale references before both pagination and the total count.
+				{ $unwind: '$property' },
+				{ $replaceRoot: { newRoot: '$property' } },
+			],
+			true,
+		);
+	}
+
 	public getAgentProperties(memberId: Types.ObjectId, input: AgentPropertiesInquiry): Promise<Properties> {
 		const { propertyStatus } = input.search;
 		if (propertyStatus === PropertyStatus.DELETE) throw new BadRequestException(Message.NOT_ALLOWED_REQUEST);
@@ -110,27 +151,39 @@ export class PropertyQueryService {
 		return this.listProperties(match, input);
 	}
 
-	private async listProperties(
+	private listProperties(
 		match: FilterQuery<Property>,
 		input: PropertiesInquiry | AgentPropertiesInquiry | AllPropertiesInquiry,
 		publicOwnersOnly = false,
 	): Promise<Properties> {
-		const { page, limit } = input;
-		if (!Number.isInteger(page) || page < 1 || page > 10_000 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
-			throw new BadRequestException('Invalid property pagination.');
-		}
 		const sort = input.sort ?? 'createdAt';
 		const direction = input.direction ?? Direction.DESC;
 		if (!availablePropertySorts.includes(sort) || (direction !== Direction.ASC && direction !== Direction.DESC)) {
 			throw new BadRequestException('Invalid property sort.');
 		}
+		return this.paginate(
+			this.propertyModel,
+			input,
+			[{ $match: match }, { $sort: { [sort]: direction, _id: direction } }],
+			publicOwnersOnly,
+		);
+	}
+
+	private async paginate(
+		model: Model<Property> | Model<Like> | Model<View>,
+		{ page, limit }: OrdinaryInquiry,
+		stages: PipelineStage[],
+		publicOwnersOnly: boolean,
+	): Promise<Properties> {
+		if (!Number.isInteger(page) || page < 1 || page > 10_000 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+			throw new BadRequestException('Invalid property pagination.');
+		}
 		const ownerPipeline = publicOwnersOnly
 			? [{ $match: publicOwnerFilter }, { $project: ownerProjection }]
 			: [{ $project: ownerProjection }];
-		const [result] = await this.propertyModel
+		const [result] = await model
 			.aggregate<Properties>([
-				{ $match: match },
-				{ $sort: { [sort]: direction, _id: direction } },
+				...stages,
 				{
 					$facet: {
 						list: [

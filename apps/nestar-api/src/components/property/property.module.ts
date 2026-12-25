@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import LikeSchema from '../../schemas/Like.model';
 import MemberSchema from '../../schemas/Member.modul';
 import PropertySchema from '../../schemas/Property.model';
 import ViewSchema from '../../schemas/View.model';
@@ -17,6 +18,7 @@ import { PropertyViewService } from './property-view.service';
 		MongooseModule.forFeature([
 			{ name: 'Member', schema: MemberSchema },
 			{ name: 'Property', schema: PropertySchema },
+			{ name: 'Like', schema: LikeSchema },
 			{ name: 'View', schema: ViewSchema },
 		]),
 	],

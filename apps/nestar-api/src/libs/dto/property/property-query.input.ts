@@ -172,8 +172,8 @@ export class ALPISearch {
 	propertyLocationList?: PropertyLocation[];
 }
 
-@InputType({ isAbstract: true })
-abstract class PropertyInquiry {
+@InputType()
+export class OrdinaryInquiry {
 	@IsInt()
 	@Min(1)
 	@Max(10000)
@@ -185,7 +185,10 @@ abstract class PropertyInquiry {
 	@Max(100)
 	@Field(() => Int)
 	limit: number;
+}
 
+@InputType({ isAbstract: true })
+abstract class PropertyInquiry extends OrdinaryInquiry {
 	@IsOptional()
 	@IsIn(availablePropertySorts)
 	@Field(() => String, { nullable: true })

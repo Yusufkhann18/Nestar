@@ -93,6 +93,20 @@ describe('AppController (e2e)', () => {
 		}
 	});
 
+	it.each(['getFavorites', 'getVisited'])('requires authentication for %s', async (method) => {
+		const response = await request(app.getHttpServer())
+			.post('/graphql')
+			.send({
+				query: `query ($input: OrdinaryInquiry!) {
+					${method}(input: $input) { list { _id memberData { memberNick } meLiked { myFavorite } } metaCounter { total } }
+				}`,
+				variables: { input: { page: 1, limit: 10 } },
+			})
+			.expect(200);
+		expect(response.body.errors[0].code).toBe('UNAUTHENTICATED');
+		expect(response.body.data).toBeNull();
+	});
+
 	afterAll(async () => {
 		try {
 			await app?.close();

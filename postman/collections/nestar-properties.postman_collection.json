@@ -17,6 +17,46 @@
 	],
 	"item": [
 		{
+			"name": "Get Favorites",
+			"request": {
+				"method": "POST",
+				"url": "{{baseUrl}}/graphql",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "graphql",
+					"graphql": {
+						"query": "query GetFavorites($input: OrdinaryInquiry!) {\n  getFavorites(input: $input) {\n    list { _id propertyTitle propertyStatus propertyPrice propertyImages memberData { _id memberNick } meLiked { myFavorite } }\n    metaCounter { total }\n  }\n}",
+						"variables": "{\"input\":{\"page\":1,\"limit\":10}}"
+					}
+				}
+			}
+		},
+		{
+			"name": "Get Visited",
+			"request": {
+				"method": "POST",
+				"url": "{{baseUrl}}/graphql",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "graphql",
+					"graphql": {
+						"query": "query GetVisited($input: OrdinaryInquiry!) {\n  getVisited(input: $input) {\n    list { _id propertyTitle propertyStatus propertyPrice propertyImages memberData { _id memberNick } meLiked { myFavorite } }\n    metaCounter { total }\n  }\n}",
+						"variables": "{\"input\":{\"page\":1,\"limit\":10}}"
+					}
+				}
+			}
+		},
+		{
 			"name": "Upload an image",
 			"request": {
 				"method": "POST",

@@ -5,6 +5,7 @@ import { Properties, Property } from '../../libs/dto/property/property';
 import {
 	AgentPropertiesInquiry,
 	AllPropertiesInquiry,
+	OrdinaryInquiry,
 	PropertiesInquiry,
 } from '../../libs/dto/property/property-query.input';
 import { MemberType } from '../../libs/enums/member.enum';
@@ -32,6 +33,24 @@ export class PropertyQueryResolver {
 	@Query(() => Properties)
 	public getProperties(@Args('input') input: PropertiesInquiry): Promise<Properties> {
 		return this.propertyQueryService.getProperties(input);
+	}
+
+	@UseGuards(ActiveMemberGuard)
+	@Query(() => Properties)
+	public getFavorites(
+		@Args('input') input: OrdinaryInquiry,
+		@ActiveMember() member: ActiveMemberIdentity,
+	): Promise<Properties> {
+		return this.propertyQueryService.getFavorites(member._id, input);
+	}
+
+	@UseGuards(ActiveMemberGuard)
+	@Query(() => Properties)
+	public getVisited(
+		@Args('input') input: OrdinaryInquiry,
+		@ActiveMember() member: ActiveMemberIdentity,
+	): Promise<Properties> {
+		return this.propertyQueryService.getVisited(member._id, input);
 	}
 
 	@Roles(MemberType.AGENT)
