@@ -7,6 +7,7 @@
   "license": "UNLICENSED",
   "scripts": {
     "build": "nest build",
+    "build:batch": "nest build nestar-batch",
     "db:indexes": "ts-node --project apps/nestar-api/tsconfig.app.json apps/nestar-api/src/database/ensure-indexes.ts",
     "deploy": "nest deploy",
     "format": "prettier --write \"apps/**/*.ts\"",
@@ -15,7 +16,7 @@
     "start:dev:batch": "nest start nestar-batch --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node -e \"process.env.NODE_ENV='production'; require('./dist/apps/nestar-api/main')\"",
-    "start:prod:batch": "node dist/apps/nestar-batch/main",
+    "start:prod:batch": "node -e \"process.env.NODE_ENV='production'; require('./dist/apps/nestar-batch/main')\"",
     "lint": "oxlint --type-aware apps/",
     "test": "vitest run",
     "test:watch": "vitest",

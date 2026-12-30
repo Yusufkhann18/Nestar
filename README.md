@@ -44,6 +44,39 @@ $ npm run start:dev
 $ npm run start:prod
 ```
 
+## WebSocket and ranking worker
+
+Run `npm run start:dev` and `npm run start:dev:batch` in separate terminals from the project root. Set distinct `PORT_API` and `PORT_BATCH` values (defaults 3000 and 3001). Both apps use the same MongoDB configuration. For production, build with `npm run build` and `npm run build:batch`, then run `npm run start:prod` and `npm run start:prod:batch` as separate processes.
+
+The API accepts native WebSocket connections at `ws://localhost:3000/`. Use `wss://` behind HTTPS. The public socket returns a greeting and the number of open connections on this API instance. It does not broadcast messages or expose member data. Frames are limited to 8 KiB.
+
+```js
+const socket = new WebSocket('ws://localhost:3000/');
+socket.onmessage = ({ data }) => console.log(JSON.parse(data));
+socket.onopen = () => {
+  socket.send(JSON.stringify({ event: 'message', data: 'hello' }));
+  socket.send(JSON.stringify({ event: 'presence' }));
+};
+```
+
+Keep one batch process running at 01:00 Asia/Seoul each day. It recalculates active listings and active agents directly from counters, treating missing counters as zero. It preserves edit timestamps. Starting the worker does not trigger a ranking update.
+
+| GraphQL sort field | Score |
+| --- | --- |
+| `propertyRank` | 2 × likes + views |
+| `memberRank` | 5 × properties + 3 × articles + 2 × likes + views |
+
+```graphql
+query Rankings {
+  getProperties(input: {page: 1, limit: 10, sort: "propertyRank", direction: DESC, search: {}}) {
+    list { propertyTitle propertyRank }
+  }
+  getAgents(input: {page: 1, limit: 10, sort: "memberRank", direction: DESC, search: {}}) {
+    list { memberNick memberRank }
+  }
+}
+```
+
 ## Run tests
 
 ```bash

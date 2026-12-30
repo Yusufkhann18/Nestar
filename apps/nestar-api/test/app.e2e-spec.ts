@@ -1,5 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
 import { getConnectionToken } from '@nestjs/mongoose';
+import { WsAdapter } from '@nestjs/platform-ws';
+import { once } from 'node:events';
+import { WebSocket } from 'ws';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { vi } from 'vitest';
@@ -26,7 +29,31 @@ describe('AppController (e2e)', () => {
 			.compile();
 
 		app = moduleFixture.createNestApplication();
-		await app.init();
+		app.useWebSocketAdapter(new WsAdapter(app));
+		await app.listen(0, '127.0.0.1');
+	});
+
+	it('serves native WebSockets and tracks open connections alongside GraphQL', async () => {
+		const url = (await app.getUrl()).replace('http:', 'ws:');
+		const ask = async (client: WebSocket, event: string) => {
+			const reply = once(client, 'message');
+			client.send(JSON.stringify({ event, data: 'test' }));
+			return JSON.parse(String((await reply)[0]));
+		};
+		const first = new WebSocket(url);
+		const second = new WebSocket(url);
+		try {
+			await Promise.all([once(first, 'open'), once(second, 'open')]);
+			expect(await ask(first, 'message')).toBe('Hello world!');
+			expect(await ask(second, 'presence')).toEqual({ event: 'presence', data: { connections: 2 } });
+			const closed = once(second, 'close');
+			second.close();
+			await closed;
+			await vi.waitFor(async () => expect((await ask(first, 'presence')).data.connections).toBe(1));
+		} finally {
+			first.terminate();
+			second.terminate();
+		}
 	});
 
 	it('/ (GET)', () => {

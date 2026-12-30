@@ -8,6 +8,7 @@ import {ApolloDriver} from '@nestjs/apollo';
 import { AppResolver } from './app.resolver';
 import { ComponentsModule } from './components/components.module';
 import { DatabaseModule } from './database/database.module';
+import { SocketModule } from './socket/socket.module';
 import { T } from './libs/types/common';
 import { Message } from './libs/enums/common.enum';
 @Module({
@@ -32,6 +33,7 @@ import { Message } from './libs/enums/common.enum';
     },
   }), ComponentsModule, // HTTP CONNECTION
       DatabaseModule, // TCP CONNECTION
+      SocketModule,
 ],
   controllers: [AppController],
   providers: [AppService, AppResolver],
